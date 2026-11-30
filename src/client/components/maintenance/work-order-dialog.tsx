@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/context";
 import { Button } from "@/components/ui/button";
 import { ConfirmDelete } from "@/components/ui/alert-dialog";
@@ -35,6 +35,7 @@ const STATUSES: { value: WorkOrderStatus; label: string }[] = [
 
 export function WorkOrderDialog({ open, onOpenChange, workOrder, defaults, onSaved }: Props) {
   const app = useApp();
+  const opener = useRef<HTMLElement | null>(null);
   const [units, setUnits] = useState<Unit[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [propertyId, setPropertyId] = useState<number | "">("");
@@ -73,7 +74,7 @@ export function WorkOrderDialog({ open, onOpenChange, workOrder, defaults, onSav
     setScheduledAt(workOrder?.scheduled_at?.slice(0, 10) ?? "");
     setCost(workOrder?.cost != null ? String(workOrder.cost) : "");
     setNotes(workOrder?.notes ?? "");
-  }, [open, workOrder, defaults]);
+  }, [open, workOrder, defaults?.property_id, defaults?.unit_id]);
 
   const filteredUnits = useMemo(() => {
     if (!propertyId) return units;
@@ -132,7 +133,15 @@ export function WorkOrderDialog({ open, onOpenChange, workOrder, defaults, onSav
   return (
     <>
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent
+        onOpenAutoFocus={() => { opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; }}
+        onCloseAutoFocus={(event) => {
+          if (opener.current?.isConnected) {
+            event.preventDefault();
+            opener.current.focus();
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{workOrder ? `Edit work order ${workOrderReference(workOrder.id)}` : "New work order"}</DialogTitle>
         </DialogHeader>
