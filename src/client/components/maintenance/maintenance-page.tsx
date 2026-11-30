@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CircleAlert, Plus, Search, Wrench } from "lucide-react";
 import { useApp } from "@/context";
 import { cn, formatDate, formatMoney } from "@/lib/utils";
@@ -34,6 +34,7 @@ export function MaintenancePage() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<WorkOrderFilter>("open_all");
   const [query, setQuery] = useState("");
+  const allTab = useRef<HTMLButtonElement>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<WorkOrder | undefined>(undefined);
 
@@ -64,6 +65,9 @@ export function MaintenancePage() {
   }, [orders]);
 
   const filtered = useMemo(() => filterWorkOrders(orders, filter, query), [orders, filter, query]);
+  const otherMatches = filtered.length === 0 && filter !== "all" && query.trim()
+    ? filterWorkOrders(orders, "all", query).length
+    : 0;
 
   return (
     <PageShell
@@ -100,7 +104,7 @@ export function MaintenancePage() {
               <TabsTrigger value="assigned">Assigned</TabsTrigger>
               <TabsTrigger value="in_progress">In progress</TabsTrigger>
               <TabsTrigger value="completed">Completed</TabsTrigger>
-              <TabsTrigger value="all">All</TabsTrigger>
+              <TabsTrigger ref={allTab} value="all">All</TabsTrigger>
             </TabsList>
           </Tabs>
           {!loading && orders.length > 0 && (
@@ -110,12 +114,20 @@ export function MaintenancePage() {
 
         {loading ? (
           <Card className="p-8 text-center text-sm text-muted-foreground">Loading…</Card>
+        ) : otherMatches > 0 ? (
+          <div className="flex flex-col items-center gap-2 px-6 py-20 text-center">
+            <p className="font-medium">No matches in this status</p>
+            <Button variant="outline" onClick={() => { setFilter("all"); allTab.current?.focus(); }}>
+              Show {otherMatches} {otherMatches === 1 ? "match" : "matches"} across all statuses
+            </Button>
+          </div>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 px-6 py-20 text-center">
             <Wrench className="size-7 text-faint" aria-hidden />
             <p className="font-medium">{orders.length === 0 ? "No work orders yet" : "No matching work orders"}</p>
             <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
-              {orders.length === 0 ? "Track repairs and turnover work for your properties." : "Try another search or choose All to include completed and cancelled work orders."}
+              {orders.length === 0 ? "Track repairs and turnover work for your properties."
+                : query.trim() ? "Try a different reference or search term." : "Choose All to see work orders in other statuses."}
             </p>
             {orders.length > 0 && (
               <Button variant="outline" className="mt-2" onClick={() => { setQuery(""); setFilter("all"); }}>Clear search and filters</Button>
