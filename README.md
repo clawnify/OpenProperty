@@ -18,6 +18,8 @@ Who still owes rent is one filter away.
 
 [![Deploy with Clawnify](https://app.clawnify.com/deploy-button.svg)](https://app.clawnify.com/deploy?repo=clawnify/OpenProperty)
 
+Part of the [Clawnify v1 library](https://www.clawnify.com/v1/property-management?utm_source=github&utm_medium=readme&utm_campaign=OpenProperty): working internal apps you add to your workspace and adapt to your business.
+
 ## See it in action
 
 Conceptual UI illustrations of the app's main capabilities, with fictional
