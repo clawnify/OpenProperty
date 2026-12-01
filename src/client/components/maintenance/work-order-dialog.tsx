@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/context";
 import { Button } from "@/components/ui/button";
 import { ConfirmDelete } from "@/components/ui/alert-dialog";
@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { workOrderEdit } from "@/lib/work-order-edit";
 import { workOrderReference } from "@/lib/work-order-search";
 import type { Unit, WorkOrder, WorkOrderPriority, WorkOrderStatus } from "@/types";
 
@@ -15,7 +16,6 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   workOrder?: WorkOrder;
   defaults?: { property_id?: number; unit_id?: number };
-  onSaved?: () => void;
 }
 
 const PRIORITIES: { value: WorkOrderPriority; label: string }[] = [
@@ -33,8 +33,9 @@ const STATUSES: { value: WorkOrderStatus; label: string }[] = [
   { value: "cancelled", label: "Cancelled" },
 ];
 
-export function WorkOrderDialog({ open, onOpenChange, workOrder, defaults, onSaved }: Props) {
+export function WorkOrderDialog({ open, onOpenChange, workOrder, defaults }: Props) {
   const app = useApp();
+  const opener = useRef<HTMLElement | null>(null);
   const [units, setUnits] = useState<Unit[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [propertyId, setPropertyId] = useState<number | "">("");
@@ -47,6 +48,7 @@ export function WorkOrderDialog({ open, onOpenChange, workOrder, defaults, onSav
   const [scheduledAt, setScheduledAt] = useState("");
   const [cost, setCost] = useState("");
   const [notes, setNotes] = useState("");
+  const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -63,8 +65,9 @@ export function WorkOrderDialog({ open, onOpenChange, workOrder, defaults, onSav
 
   useEffect(() => {
     if (!open) return;
-    setPropertyId(workOrder?.property_id ?? defaults?.property_id ?? "");
-    setUnitId(workOrder?.unit_id ?? defaults?.unit_id ?? "");
+    setSaveError("");
+    setPropertyId((workOrder ? workOrder.property_id : defaults?.property_id) ?? "");
+    setUnitId((workOrder ? workOrder.unit_id : defaults?.unit_id) ?? "");
     setVendorId(workOrder?.vendor_id ?? "");
     setTitle(workOrder?.title ?? "");
     setDescription(workOrder?.description ?? "");
@@ -73,24 +76,25 @@ export function WorkOrderDialog({ open, onOpenChange, workOrder, defaults, onSav
     setScheduledAt(workOrder?.scheduled_at?.slice(0, 10) ?? "");
     setCost(workOrder?.cost != null ? String(workOrder.cost) : "");
     setNotes(workOrder?.notes ?? "");
-  }, [open, workOrder, defaults]);
+  }, [open, workOrder, defaults?.property_id, defaults?.unit_id]);
 
   const filteredUnits = useMemo(() => {
     if (!propertyId) return units;
     return units.filter((u) => u.property_id === Number(propertyId));
   }, [units, propertyId]);
 
-  // Auto-set property when picking a unit.
-  useEffect(() => {
-    if (!unitId) return;
-    const u = units.find((x) => x.id === Number(unitId));
-    if (u && propertyId !== u.property_id) setPropertyId(u.property_id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unitId]);
+  function selectUnit(value: string) {
+    const unit = units.find((item) => item.id === Number(value));
+    if (unit) {
+      setUnitId(unit.id);
+      setPropertyId(unit.property_id);
+    }
+  }
 
   async function save() {
     if (!title.trim()) return;
     setSaving(true);
+    setSaveError("");
     try {
       const payload = {
         property_id: propertyId ? Number(propertyId) : null,
@@ -105,14 +109,14 @@ export function WorkOrderDialog({ open, onOpenChange, workOrder, defaults, onSav
         notes: notes.trim() || null,
       };
       if (workOrder) {
-        await app.updateWorkOrder(workOrder.id, payload);
+        const { patch, expected } = workOrderEdit(workOrder, payload);
+        if (Object.keys(patch).length) await app.updateWorkOrder(workOrder.id, patch, expected);
       } else {
         await app.createWorkOrder(payload);
       }
-      onSaved?.();
       onOpenChange(false);
     } catch (err) {
-      app.setError((err as Error).message);
+      setSaveError((err as Error).message);
     } finally {
       setSaving(false);
     }
@@ -122,7 +126,6 @@ export function WorkOrderDialog({ open, onOpenChange, workOrder, defaults, onSav
     if (!workOrder) return;
     try {
       await app.deleteWorkOrder(workOrder.id);
-      onSaved?.();
       onOpenChange(false);
     } catch (err) {
       app.setError((err as Error).message);
@@ -132,7 +135,15 @@ export function WorkOrderDialog({ open, onOpenChange, workOrder, defaults, onSav
   return (
     <>
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent
+        onOpenAutoFocus={() => { opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; }}
+        onCloseAutoFocus={(event) => {
+          if (opener.current?.isConnected) {
+            event.preventDefault();
+            opener.current.focus();
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{workOrder ? `Edit work order ${workOrderReference(workOrder.id)}` : "New work order"}</DialogTitle>
         </DialogHeader>
@@ -156,7 +167,7 @@ export function WorkOrderDialog({ open, onOpenChange, workOrder, defaults, onSav
             </div>
             <div>
               <Label>Unit</Label>
-              <Select value={String(unitId || "")} onValueChange={(v) => setUnitId(v ? Number(v) : "")}>
+              <Select value={String(unitId || "")} onValueChange={selectUnit}>
                 <SelectTrigger><SelectValue placeholder="—" /></SelectTrigger>
                 <SelectContent>
                   {filteredUnits.map((u) => (
@@ -217,6 +228,7 @@ export function WorkOrderDialog({ open, onOpenChange, workOrder, defaults, onSav
           </div>
         </div>
 
+        {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
         <DialogFooter className="mt-2">
           {workOrder && (
             <Button type="button" variant="destructive" className="sm:mr-auto" onClick={() => setConfirming(true)}>
