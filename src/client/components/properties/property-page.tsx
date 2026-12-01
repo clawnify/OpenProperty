@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PropertyDialog } from "./property-dialog";
 import { UnitDialog } from "./unit-dialog";
+import { WorkOrderCreatedNotice } from "../maintenance/work-order-created-notice";
 import { WorkOrderDialog } from "../maintenance/work-order-dialog";
 import type { Property, Unit, WorkOrder } from "@/types";
 import { PageShell } from "@/components/page-shell";
@@ -28,6 +29,9 @@ const STATUS_TONE: Record<string, string> = {
   unavailable: "bg-muted text-muted-foreground",
 };
 
+// Match the priority groups returned by GET /api/work-orders.
+const priorityRank = { urgent: 0, high: 1, normal: 2, low: 3 };
+
 export function PropertyPage({ id, navigate }: { id: number; navigate: (to: string) => void }) {
   const app = useApp();
   const [property, setProperty] = useState<Property | null>(null);
@@ -37,6 +41,7 @@ export function PropertyPage({ id, navigate }: { id: number; navigate: (to: stri
   const [editingProperty, setEditingProperty] = useState(false);
   const [editingUnit, setEditingUnit] = useState<Unit | undefined>(undefined);
   const [unitDialogOpen, setUnitDialogOpen] = useState(false);
+  const [createdOrder, setCreatedOrder] = useState<WorkOrder | null>(null);
   const [woDialogOpen, setWoDialogOpen] = useState(false);
 
   async function load() {
@@ -173,7 +178,7 @@ export function PropertyPage({ id, navigate }: { id: number; navigate: (to: stri
         <section>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-[1.0625rem] font-semibold leading-tight">Work orders</h2>
-            <Button size="sm" variant="outline" onClick={() => setWoDialogOpen(true)}>
+            <Button size="sm" variant="outline" onClick={() => { setCreatedOrder(null); setWoDialogOpen(true); }}>
               <Plus className="mr-1 h-4 w-4" /> New work order
             </Button>
           </div>
@@ -213,9 +218,21 @@ export function PropertyPage({ id, navigate }: { id: number; navigate: (to: stri
         propertyId={property.id}
         unit={editingUnit}
       />
+      {createdOrder && (
+        <WorkOrderCreatedNotice key={createdOrder.id} order={createdOrder} onDismiss={() => setCreatedOrder(null)} />
+      )}
       <WorkOrderDialog
+        onCreated={(order) => {
+          setCreatedOrder(order);
+          if (order.property_id !== id) return;
+          setWorkOrders((current) => {
+            const index = current.findIndex((w) => priorityRank[w.priority] >= priorityRank[order.priority]);
+            if (index === -1) return [...current, order];
+            return [...current.slice(0, index), order, ...current.slice(index)];
+          });
+        }}
         open={woDialogOpen}
-        onOpenChange={(o) => { setWoDialogOpen(o); if (!o) load(); }}
+        onOpenChange={setWoDialogOpen}
         defaults={{ property_id: property.id }}
       />
     </PageShell>

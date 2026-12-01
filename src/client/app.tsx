@@ -93,7 +93,7 @@ export function App() {
             <>
               {route.name === "dashboard" && <DashboardPage navigate={navigate} />}
               {route.name === "properties" && <PropertiesList navigate={navigate} />}
-              {route.name === "property" && <PropertyPage id={route.id} navigate={navigate} />}
+              {route.name === "property" && <PropertyPage key={route.id} id={route.id} navigate={navigate} />}
               {route.name === "tenants" && <TenantsList navigate={navigate} />}
               {route.name === "tenant" && <TenantPage id={route.id} navigate={navigate} />}
               {route.name === "leases" && <LeasesPage navigate={navigate} />}

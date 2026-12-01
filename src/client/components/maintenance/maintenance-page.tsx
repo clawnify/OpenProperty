@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { WorkOrderCreatedNotice } from "./work-order-created-notice";
 import { WorkOrderDialog } from "./work-order-dialog";
 import type { WorkOrder } from "@/types";
 import { filterWorkOrders, workOrderReference, type WorkOrderFilter } from "@/lib/work-order-search";
@@ -36,6 +37,14 @@ export function MaintenancePage() {
   const [query, setQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<WorkOrder | undefined>(undefined);
+
+  const [createdOrder, setCreatedOrder] = useState<WorkOrder | null>(null);
+
+  function openWorkOrder(order?: WorkOrder) {
+    setCreatedOrder(null);
+    setEditing(order);
+    setDialogOpen(true);
+  }
 
   async function load() {
     try {
@@ -78,7 +87,7 @@ export function MaintenancePage() {
         </>}
       actions={
         orders.length > 0 ? (
-          <Button aria-label="New work order" onClick={() => { setEditing(undefined); setDialogOpen(true); }}>
+          <Button aria-label="New work order" onClick={() => openWorkOrder()}>
             <Plus className="h-4 w-4" aria-hidden /> <span className="sm:hidden">New</span><span className="hidden sm:inline">New work order</span>
           </Button>
         ) : null
@@ -121,7 +130,7 @@ export function MaintenancePage() {
               <Button variant="outline" className="mt-2" onClick={() => { setQuery(""); setFilter("all"); }}>Clear search and filters</Button>
             )}
             {orders.length === 0 && (
-              <Button className="mt-2" onClick={() => { setEditing(undefined); setDialogOpen(true); }}>
+              <Button className="mt-2" onClick={() => openWorkOrder()}>
                 <Plus className="mr-1 h-4 w-4" /> New work order
               </Button>
             )}
@@ -132,7 +141,7 @@ export function MaintenancePage() {
               <Card key={w.id}>
                 <button type="button" className="flex h-full w-full flex-col rounded-md p-4 text-left transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
                   aria-label={`Open work order ${workOrderReference(w.id)}: ${w.title}`}
-                  onClick={() => { setEditing(w); setDialogOpen(true); }}>
+                  onClick={() => openWorkOrder(w)}>
                   <div className="flex w-full items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <p className="mb-1 text-xs tabular-nums text-muted-foreground">{workOrderReference(w.id)}</p>
@@ -166,9 +175,14 @@ export function MaintenancePage() {
           </div>
         )}
 
+      {createdOrder && (
+        <WorkOrderCreatedNotice key={createdOrder.id} order={createdOrder} onDismiss={() => setCreatedOrder(null)} />
+      )}
       <WorkOrderDialog
+        onCreated={setCreatedOrder}
         open={dialogOpen}
-        onOpenChange={(o) => { setDialogOpen(o); if (!o) load(); }}
+        onOpenChange={setDialogOpen}
+        onSaved={load}
         workOrder={editing}
       />
     </PageShell>
