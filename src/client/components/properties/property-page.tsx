@@ -29,6 +29,9 @@ const STATUS_TONE: Record<string, string> = {
   unavailable: "bg-muted text-muted-foreground",
 };
 
+// Match the priority groups returned by GET /api/work-orders.
+const priorityRank = { urgent: 0, high: 1, normal: 2, low: 3 };
+
 export function PropertyPage({ id, navigate }: { id: number; navigate: (to: string) => void }) {
   const app = useApp();
   const [property, setProperty] = useState<Property | null>(null);
@@ -219,9 +222,17 @@ export function PropertyPage({ id, navigate }: { id: number; navigate: (to: stri
         <WorkOrderCreatedNotice key={createdOrder.id} order={createdOrder} onDismiss={() => setCreatedOrder(null)} />
       )}
       <WorkOrderDialog
-        onCreated={setCreatedOrder}
+        onCreated={(order) => {
+          setCreatedOrder(order);
+          if (order.property_id !== id) return;
+          setWorkOrders((current) => {
+            const index = current.findIndex((w) => priorityRank[w.priority] >= priorityRank[order.priority]);
+            if (index === -1) return [...current, order];
+            return [...current.slice(0, index), order, ...current.slice(index)];
+          });
+        }}
         open={woDialogOpen}
-        onOpenChange={(o) => { setWoDialogOpen(o); if (!o) load(); }}
+        onOpenChange={setWoDialogOpen}
         defaults={{ property_id: property.id }}
       />
     </PageShell>
