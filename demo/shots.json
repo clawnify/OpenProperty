@@ -1,0 +1,102 @@
+{
+  "shots": [
+    {
+      "name": "leases",
+      "caption": "Every lease with its tenant, unit, term, rent and status, filtered by active, upcoming or ended.",
+      "steps": [
+        {
+          "click": {
+            "text": "Leases",
+            "selector": "a.cn-nav-item"
+          },
+          "seconds": 1.5
+        }
+      ]
+    },
+    {
+      "name": "new-lease",
+      "caption": "Start a lease: pick the unit and tenant, set the term, rent, deposit, due day and late fee.",
+      "steps": [
+        {
+          "click": {
+            "text": "Leases",
+            "selector": "a.cn-nav-item"
+          },
+          "seconds": 1.5
+        },
+        {
+          "click": {
+            "text": "New lease"
+          },
+          "seconds": 1.5
+        }
+      ]
+    },
+    {
+      "name": "maintenance",
+      "caption": "Work orders by property and unit, with priority, vendor and scheduled date.",
+      "steps": [
+        {
+          "click": {
+            "text": "Maintenance",
+            "selector": "a.cn-nav-item"
+          },
+          "seconds": 1.5
+        }
+      ]
+    },
+    {
+      "name": "work-order",
+      "caption": "Open a work order to change its status, vendor, schedule and cost.",
+      "steps": [
+        {
+          "click": {
+            "text": "Maintenance",
+            "selector": "a.cn-nav-item"
+          },
+          "seconds": 1.5
+        },
+        {
+          "click": {
+            "text": "Water heater leaking"
+          },
+          "seconds": 1.5
+        }
+      ]
+    },
+    {
+      "name": "property-video",
+      "caption": "From the dashboard to the leases, then to a leaking water heater work order, opened from the maintenance board.",
+      "alt": "A recording of OpenProperty: the cursor opens Leases, then Maintenance, opens the water heater work order and closes it with Cancel.",
+      "video": true,
+      "steps": [
+        {
+          "click": {
+            "text": "Leases",
+            "selector": "a.cn-nav-item"
+          },
+          "seconds": 1.8
+        },
+        {
+          "click": {
+            "text": "Maintenance",
+            "selector": "a.cn-nav-item"
+          },
+          "seconds": 1.8
+        },
+        {
+          "click": {
+            "text": "Water heater leaking"
+          },
+          "seconds": 2
+        },
+        {
+          "click": {
+            "text": "Cancel"
+          },
+          "seconds": 0.8
+        }
+      ]
+    }
+  ]
+}
