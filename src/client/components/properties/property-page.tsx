@@ -225,8 +225,7 @@ export function PropertyPage({ id, navigate }: { id: number; navigate: (to: stri
       />
       <WorkOrderDialog
         open={woDialogOpen}
-        onOpenChange={setWoDialogOpen}
-        onSaved={refresh}
+        onOpenChange={(open) => { setWoDialogOpen(open); if (!open) refresh(); }}
         workOrder={editingOrder}
         defaults={{ property_id: property.id }}
       />
