@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/context";
 import { Button } from "@/components/ui/button";
 import { ConfirmDelete } from "@/components/ui/alert-dialog";
@@ -51,6 +51,13 @@ export function WorkOrderDialog({ open, onOpenChange, workOrder, defaults, onSav
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
+  const session = useRef(0);
+
+  useLayoutEffect(() => {
+    setSaving(false);
+    return () => { session.current++; };
+  }, [open, workOrder?.id]);
+
   useEffect(() => {
     if (!open) return;
     (async () => {
@@ -96,6 +103,7 @@ export function WorkOrderDialog({ open, onOpenChange, workOrder, defaults, onSav
 
   async function save() {
     if (!title.trim()) return;
+    const originatingSession = session.current;
     setSaveError("");
     setSaving(true);
     try {
@@ -118,11 +126,13 @@ export function WorkOrderDialog({ open, onOpenChange, workOrder, defaults, onSav
         onCreated?.(created);
       }
       onSaved?.();
-      onOpenChange(false);
+      if (session.current === originatingSession) onOpenChange(false);
     } catch (err) {
-      setSaveError((err as Error).message);
+      const message = (err as Error).message;
+      if (session.current === originatingSession) setSaveError(message);
+      else app.setError(`Could not save “${title.trim()}”. ${message}`);
     } finally {
-      setSaving(false);
+      if (session.current === originatingSession) setSaving(false);
     }
   }
 

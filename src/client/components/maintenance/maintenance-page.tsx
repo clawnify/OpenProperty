@@ -181,7 +181,8 @@ export function MaintenancePage() {
       <WorkOrderDialog
         onCreated={setCreatedOrder}
         open={dialogOpen}
-        onOpenChange={(o) => { setDialogOpen(o); if (!o) load(); }}
+        onOpenChange={setDialogOpen}
+        onSaved={load}
         workOrder={editing}
       />
     </PageShell>
