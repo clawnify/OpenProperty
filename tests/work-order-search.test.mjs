@@ -35,6 +35,16 @@ test("phone references accept an omitted hyphen and still respect status", () =>
   assert.deepEqual(ids("all", "WO 999"), []);
 });
 
+test("a spoken reference never redirects staff to a job mentioning that number", () => {
+  const jobs = [
+    { id: 7, status: "open", title: "Inspect WO42 pump" },
+    { id: 42, status: "completed", title: "Replace lock" },
+  ];
+  assert.deepEqual(filterWorkOrders(jobs, "all", "WO42"), [jobs[1]]);
+  assert.deepEqual(filterWorkOrders(jobs, "open_all", "WO42"), []);
+  assert.deepEqual(filterWorkOrders(jobs, "open_all", "WO42 pump"), [jobs[0]]);
+});
+
 test("text search covers title, description, location, tenant and vendor", () => {
   for (const q of ["FAUCET", " kitchen ", "oakwood", "Unit 1", "Ada   Lovelace", "Hill Country"]) {
     assert.deepEqual(ids("open_all", q), [4], q);
