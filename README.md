@@ -68,7 +68,8 @@ example data. Open an image to see the details.
   may be waiting in bank matching is flagged before you write to them.
 - **Maintenance.** Work orders with priority and status, linked to a property,
   unit, tenant and vendor, with a scheduled date and a cost.
-  Each has a reference such as `WO-42` for phone calls and follow-ups. Search by
+  Each has a reference such as `WO-42` for phone calls and follow-ups. Entering
+  `WO42` or `WO 42` finds the same order. Search by
   reference, title, description, property, unit, tenant or vendor; choose **All**
   to include completed and cancelled jobs. References identify records within
   your install and do not grant public access.

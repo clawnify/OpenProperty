@@ -28,6 +28,13 @@ test("references match exactly, case-insensitively, with pasted whitespace", () 
   assert.deepEqual(ids("all", "WO-"), []);
 });
 
+test("phone references accept an omitted hyphen and still respect status", () => {
+  for (const q of ["WO4", " wo  4 ", "wo004"]) assert.deepEqual(ids("all", q), [4], q);
+  assert.deepEqual(ids("open_all", "WO 44"), []);
+  assert.deepEqual(ids("completed", "WO44"), [44]);
+  assert.deepEqual(ids("all", "WO 999"), []);
+});
+
 test("text search covers title, description, location, tenant and vendor", () => {
   for (const q of ["FAUCET", " kitchen ", "oakwood", "Unit 1", "Ada   Lovelace", "Hill Country"]) {
     assert.deepEqual(ids("open_all", q), [4], q);
