@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 /**
  * The page toolbar and the pane under it.
  *
- * The band is 56px with a rule beneath it — the same height as the sidebar's
+ * The band is 40px with a rule beneath it — the same height as the sidebar's
  * brand row, so the two bottoms form one continuous line across the shell.
  * It sits OUTSIDE the scroll container: the title and the page's one action
  * stay put while the content moves, which is what makes a long table readable
@@ -28,8 +28,8 @@ export function PageShell({
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-6">
-        <h1 className="shrink-0 truncate text-[1.375rem] font-semibold leading-tight tracking-[-0.01em]">
+      <header className="flex h-10 shrink-0 items-center gap-3 border-b border-border px-4">
+        <h1 className="shrink-0 truncate text-sm font-semibold leading-tight">
           {title}
         </h1>
         {meta ? (
