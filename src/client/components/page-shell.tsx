@@ -33,7 +33,7 @@ export function PageShell({
           {title}
         </h1>
         {meta ? (
-          <div className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{meta}</div>
+          <div className="min-w-0 flex-1 truncate text-[0.8125rem] text-muted-foreground">{meta}</div>
         ) : (
           <div className="flex-1" />
         )}
