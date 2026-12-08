@@ -89,7 +89,7 @@ export function PropertyPage({ id, navigate }: { id: number; navigate: (to: stri
         <button
           type="button"
           onClick={() => navigate("/properties")}
-          className="inline-flex items-center gap-1.5 text-[1.375rem] font-semibold leading-tight tracking-[-0.01em] transition-colors duration-150 hover:text-muted-foreground"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold leading-tight transition-colors duration-150 hover:text-muted-foreground"
         >
           <ArrowLeft className="size-4 text-muted-foreground" aria-hidden />
           Properties
