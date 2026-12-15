@@ -9,7 +9,7 @@ export function workOrderReference(id: number): string {
 export function filterWorkOrders(orders: WorkOrder[], filter: WorkOrderFilter, query: string): WorkOrder[] {
   const needle = query.trim().toLowerCase().replace(/\s+/g, " ");
   // References are exact: looking up WO-4 must never return WO-42.
-  const reference = /^(?:wo-|#)?(\d+)$/.exec(needle);
+  const reference = /^(?:wo[ -]?|#)?(\d+)$/.exec(needle);
   return orders.filter((order) => {
     if (filter === "open_all" && (order.status === "completed" || order.status === "cancelled")) return false;
     if (filter !== "all" && filter !== "open_all" && order.status !== filter) return false;

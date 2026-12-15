@@ -92,7 +92,7 @@ export function MaintenancePage() {
             <Input id="work-order-search" type="search" placeholder="Search reference, title, property…" className="pl-9"
               value={query} onChange={(e) => setQuery(e.target.value)} aria-describedby="work-order-search-help" />
           </div>
-          <p id="work-order-search-help" className="text-xs text-muted-foreground">Use a reference like WO-42, or search title, description, property, unit, tenant or vendor.</p>
+          <p id="work-order-search-help" className="text-xs text-muted-foreground">Find order 42 with WO-42, WO42 or just 42. You can also search by title, description, property, unit, tenant or vendor.</p>
           <Tabs value={filter} onValueChange={(v) => setFilter(v as WorkOrderFilter)}>
             <TabsList aria-label="Work order status" className="h-auto flex-wrap justify-start">
               <TabsTrigger value="open_all">Open</TabsTrigger>
