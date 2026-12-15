@@ -33,34 +33,40 @@ export function PropertyPage({ id, navigate }: { id: number; navigate: (to: stri
   const [property, setProperty] = useState<Property | null>(null);
   const [units, setUnits] = useState<Unit[]>([]);
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
+  const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [editingProperty, setEditingProperty] = useState(false);
   const [editingUnit, setEditingUnit] = useState<Unit | undefined>(undefined);
   const [unitDialogOpen, setUnitDialogOpen] = useState(false);
   const [woDialogOpen, setWoDialogOpen] = useState(false);
+  const [editingOrder, setEditingOrder] = useState<WorkOrder>();
 
-  async function load() {
-    try {
-      setLoading(true);
-      const [{ property: p }, ulist, wlist] = await Promise.all([
-        api<{ property: Property }>("GET", `/api/properties/${id}`),
-        app.listUnits(id),
-        app.listWorkOrders({ property_id: id }),
-      ]);
-      setProperty(p);
-      setUnits(ulist);
-      setWorkOrders(wlist);
-    } catch (err) {
-      app.setError((err as Error).message);
-    } finally {
-      setLoading(false);
-    }
+  function openWorkOrder(order?: WorkOrder) {
+    setEditingOrder(order);
+    setWoDialogOpen(true);
   }
 
+  const { listUnits, listWorkOrders, setError } = app;
+  const refresh = () => setRevision((value) => value + 1);
+
   useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+    let current = true;
+    Promise.all([
+      api<{ property: Property }>("GET", `/api/properties/${id}`),
+      listUnits(id),
+      listWorkOrders({ property_id: id }),
+    ]).then(([{ property }, units, orders]) => {
+      if (!current) return;
+      setProperty(property);
+      setUnits(units);
+      setWorkOrders(orders);
+    }).catch((err: Error) => {
+      if (current) setError(err.message);
+    }).finally(() => {
+      if (current) setLoading(false);
+    });
+    return () => { current = false; };
+  }, [id, revision, listUnits, listWorkOrders, setError]);
 
   if (loading) {
     return (
@@ -173,7 +179,7 @@ export function PropertyPage({ id, navigate }: { id: number; navigate: (to: stri
         <section>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-[1.0625rem] font-semibold leading-tight">Work orders</h2>
-            <Button size="sm" variant="outline" onClick={() => setWoDialogOpen(true)}>
+            <Button size="sm" variant="outline" onClick={() => openWorkOrder()}>
               <Plus className="mr-1 h-4 w-4" /> New work order
             </Button>
           </div>
@@ -186,7 +192,11 @@ export function PropertyPage({ id, navigate }: { id: number; navigate: (to: stri
                   <div className="flex min-w-0 items-start gap-3">
                     <Wrench className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{w.title}</p>
+                      <button type="button" onClick={() => openWorkOrder(w)}
+                        aria-label={`Open work order ${workOrderReference(w.id)}: ${w.title}`}
+                        className="block max-w-full truncate rounded-sm text-left text-sm font-medium underline decoration-border underline-offset-2 hover:decoration-current focus-visible:outline-ring">
+                        {w.title}
+                      </button>
                       <p className="truncate text-xs text-muted-foreground">
                         {[workOrderReference(w.id), w.unit_name, w.vendor_name, formatDate(w.created_at)].filter(Boolean).join(" · ")}
                       </p>
@@ -204,18 +214,19 @@ export function PropertyPage({ id, navigate }: { id: number; navigate: (to: stri
 
       <PropertyDialog
         open={editingProperty}
-        onOpenChange={(o) => { setEditingProperty(o); if (!o) load(); }}
+        onOpenChange={(o) => { setEditingProperty(o); if (!o) refresh(); }}
         property={property}
       />
       <UnitDialog
         open={unitDialogOpen}
-        onOpenChange={(o) => { setUnitDialogOpen(o); if (!o) load(); }}
+        onOpenChange={(o) => { setUnitDialogOpen(o); if (!o) refresh(); }}
         propertyId={property.id}
         unit={editingUnit}
       />
       <WorkOrderDialog
         open={woDialogOpen}
-        onOpenChange={(o) => { setWoDialogOpen(o); if (!o) load(); }}
+        onOpenChange={(open) => { setWoDialogOpen(open); if (!open) refresh(); }}
+        workOrder={editingOrder}
         defaults={{ property_id: property.id }}
       />
     </PageShell>

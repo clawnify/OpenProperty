@@ -252,8 +252,8 @@ export function useAppState() {
     return res.work_order;
   }, []);
 
-  const updateWorkOrder = useCallback(async (id: number, patch: Partial<NewWorkOrder>) => {
-    const res = await api<{ work_order: WorkOrder }>("PUT", `/api/work-orders/${id}`, patch);
+  const updateWorkOrder = useCallback(async (id: number, patch: Partial<NewWorkOrder>, expected?: Partial<NewWorkOrder>) => {
+    const res = await api<{ work_order: WorkOrder }>("PUT", `/api/work-orders/${id}`, { ...patch, expected });
     return res.work_order;
   }, []);
 

@@ -656,6 +656,9 @@ const WorkOrderInput = z.object({
   notes: z.string().optional().nullable(),
 });
 
+const workOrderFields = WorkOrderInput.partial();
+const WorkOrderUpdate = workOrderFields.extend({ expected: workOrderFields.strict().optional() });
+
 const WO_SELECT = `
   SELECT w.*,
     p.name as property_name, p.color as property_color,
@@ -705,13 +708,27 @@ app.post("/api/work-orders", async (c) => {
 app.put("/api/work-orders/:id", async (c) => {
   const id = intParam(c.req.param("id"));
   if (!id) return c.json({ error: "Invalid ID" }, 400);
-  const parsed = await parseJson(c, WorkOrderInput.partial());
+  const parsed = await parseJson(c, WorkOrderUpdate);
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
-  const { sets, params } = buildUpdate(parsed.data);
+  const { expected, ...patch } = parsed.data;
+  const { sets, params } = buildUpdate(patch);
   if (!sets.length) return c.json({ error: "No fields" }, 400);
+  if (expected && Object.keys(patch).some((key) => !Object.hasOwn(expected, key))) {
+    return c.json({ error: "Include the original value of every edited field" }, 400);
+  }
+  const where = ["id = ?"];
   params.push(id);
-  const r = await run(`UPDATE work_orders SET ${sets.join(", ")} WHERE id = ?`, params);
-  if (!r.changes) return c.json({ error: "Not found" }, 404);
+  for (const [field, value] of Object.entries(expected ?? {})) {
+    where.push(`${field} IS ?`);
+    params.push(value);
+  }
+  const r = await run(`UPDATE work_orders SET ${sets.join(", ")} WHERE ${where.join(" AND ")}`, params);
+  if (!r.changes) {
+    if (expected && await get("SELECT id FROM work_orders WHERE id = ?", [id])) {
+      return c.json({ error: "Someone changed this work order while you were editing. Copy any text you want to keep, then close and reopen the order to review their changes." }, 409);
+    }
+    return c.json({ error: "Work order no longer exists" }, 404);
+  }
   const row = await get(`${WO_SELECT} WHERE w.id = ?`, [id]);
   return c.json({ work_order: row });
 });
