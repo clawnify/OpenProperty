@@ -28,7 +28,9 @@ landlord speaking.
 Money in from a bank statement, matched to the rent it pays. The payer is the
 key: a person confirms once that an IBAN or a sender name pays a lease, and from
 then on that payer paying exactly what the lease owes is recorded on import.
-Everything else waits in review with a suggestion.
+Everything else waits in review with a suggestion, and so does a known payer
+whose reference names another lease's tenant, or gives another unit or surname
+owing the same.
 
 - `POST /api/bank/imports { filename, format, lines }`: `format` is `csv`,
   `camt053` or `api`; up to 500 `lines` a call, each

@@ -101,6 +101,111 @@ test("one known IBAN that pays two leases picks the lease the amount fits, but n
   assert.equal(p.lease_id, 2);
 });
 
+// One sender paying for several leases: a rent-splitting service, a housing agency, a parent.
+const agency = "US00AGENCY123";
+const paysFor = (...ids) => ids.map((lease_id) => ({ lease_id, payer_account: agency, payer_name: null }));
+
+test("a payer known for one lease, naming another lease's tenant, is not recorded on the known one", () => {
+  const p = m.propose(tx({ amount: 1950, payer_name: "Rent Agency", payer_account: agency, reference: "Ethan Walsh rent" }), ctx(paysFor(4)));
+  assert.equal(p.kind, "suggested");
+  assert.equal(p.lease_id, 5);
+  assert.deepEqual(p.allocations, [{ charge_id: 51, amount: 1950 }]);
+});
+
+test("the named tenant wins when the payer is known for several other leases", () => {
+  const p = m.propose(tx({ amount: 1950, payer_name: "Rent Agency", payer_account: agency, reference: "Ethan Walsh rent" }), ctx(paysFor(2, 4)));
+  assert.equal(p.kind, "suggested");
+  assert.equal(p.lease_id, 5);
+});
+
+test("a payer known for both leases is recorded on the one whose tenant it names", () => {
+  const p = m.propose(tx({ amount: 1950, payer_name: "Rent Agency", payer_account: agency, reference: "Ethan Walsh rent" }), ctx(paysFor(4, 5)));
+  assert.equal(p.kind, "auto");
+  assert.equal(p.lease_id, 5);
+});
+
+test("a payment naming tenants of two leases is never automatic", () => {
+  const p = m.propose(tx({ amount: 1950, payer_name: "Rent Agency", payer_account: agency, reference: "Sofia Rossi, Ethan Walsh" }), ctx(paysFor(4)));
+  assert.notEqual(p.kind, "auto");
+});
+
+test("another lease's unit in the reference, owing the same, waits for a person", () => {
+  const p = m.propose(tx({ amount: 1950, payer_name: "Rent Agency", payer_account: agency, reference: "Unit 201" }), ctx(paysFor(4)));
+  assert.equal(p.kind, "none");
+  assert.deepEqual(p.candidates.sort(), [4, 5]);
+});
+
+test("a date in the reference is not another lease's unit", () => {
+  const same = { leases: [...leases, { id: 6, tenant_names: ["Ivy Chen"], unit_name: "10" }], charges: [...charges, { id: 61, lease_id: 6, period: "2026-10", due_date: "2026-10-01", balance: 1950 }], payers: paysFor(4) };
+  const p = m.propose(tx({ amount: 1950, payer_account: agency, reference: "Rent 10/2026" }), same);
+  assert.equal(p.kind, "auto");
+  assert.equal(p.lease_id, 4);
+});
+
+test("a tenant who was confirmed as paying someone else's lease keeps paying it", () => {
+  const p = m.propose(tx({ amount: 1950, payer_name: "Hannah Lee", payer_account: agency, reference: "rent" }), ctx(paysFor(4)));
+  assert.equal(p.kind, "auto");
+  assert.equal(p.lease_id, 4);
+});
+
+test("a tenant on an old and a new lease is still matched to the known one", () => {
+  const renewed = { leases: [...leases, { id: 7, tenant_names: ["Sofia Rossi"], unit_name: "102" }], charges, payers: paysFor(4) };
+  const p = m.propose(tx({ amount: 1950, payer_name: "S R", payer_account: agency, reference: "Sofia Rossi" }), renewed);
+  assert.equal(p.kind, "auto");
+  assert.equal(p.lease_id, 4);
+});
+
+test("without a sender name, another lease's tenant in the reference is not taken for the sender", () => {
+  const p = m.propose(tx({ amount: 1950, payer_account: agency, reference: "Ethan Walsh rent" }), ctx(paysFor(4)));
+  assert.equal(p.kind, "suggested");
+  assert.equal(p.lease_id, 5);
+});
+
+test("a sender remembered by name from the description keeps paying the lease they were confirmed for", () => {
+  const p = m.propose(tx({ amount: 1950, reference: "ZELLE FROM HANNAH LEE ON 10/01" }), ctx([{ lease_id: 4, payer_account: null, payer_name: "hannah lee" }]));
+  assert.equal(p.kind, "auto");
+  assert.equal(p.lease_id, 4);
+});
+
+test("only the surname of another lease's tenant, owing the same, waits for a person", () => {
+  const p = m.propose(tx({ amount: 1950, payer_name: "Rent Agency", payer_account: agency, reference: "Walsh rent" }), ctx(paysFor(4)));
+  assert.equal(p.kind, "none");
+  assert.deepEqual(p.candidates.sort(), [4, 5]);
+});
+
+test("a month in the reference is not another tenant's surname", () => {
+  const withMay = { leases: [...leases, { id: 6, tenant_names: ["Theresa May"], unit_name: "301" }], charges: [...charges, { id: 61, lease_id: 6, period: "2026-10", due_date: "2026-10-01", balance: 1950 }], payers: paysFor(4) };
+  const p = m.propose(tx({ amount: 1950, payer_name: "Rent Agency", payer_account: agency, reference: "Rent May" }), withMay);
+  assert.equal(p.kind, "auto");
+  assert.equal(p.lease_id, 4);
+});
+
+test("a tenant remembered as a payer from their own account is still the tenant named when someone else pays for them", () => {
+  const pay = (lease_id) => m.propose(tx({ amount: 1950, payer_account: agency, reference: "Ethan Walsh rent" }), ctx([...paysFor(4), { lease_id, payer_account: "US00ETHAN1", payer_name: "ethan walsh" }]));
+  assert.equal(pay(5).lease_id, 5, "he paid his own rent before");
+  assert.equal(pay(3).lease_id, 5, "he paid someone else's rent before");
+  assert.equal(pay(3).kind, "suggested");
+});
+
+test("a sender remembered with their account and name keeps paying the lease they were confirmed for", () => {
+  const p = m.propose(tx({ amount: 1950, payer_account: "US00HANNAH1", reference: "ZELLE FROM HANNAH LEE ON 10/01" }), ctx([{ lease_id: 4, payer_account: "US00HANNAH1", payer_name: "hannah lee" }]));
+  assert.equal(p.kind, "auto");
+  assert.equal(p.lease_id, 4);
+});
+
+test("a day beside a month is not another unit, but a unit number beside a month is", () => {
+  const small = { leases: [...leases, { id: 6, tenant_names: ["Ivy Chen"], unit_name: "Unit 1" }], charges: [...charges, { id: 61, lease_id: 6, period: "2026-10", due_date: "2026-10-01", balance: 1950 }], payers: paysFor(4) };
+  const pay = (reference) => m.propose(tx({ amount: 1950, payer_name: "Rent Agency", payer_account: agency, reference }), small);
+  for (const day of ["Rent October 1", "Miete 1. Oktober", "due 1 Oct", "alquiler 1 de octubre"]) {
+    assert.equal(pay(day).kind, "auto", day);
+    assert.equal(pay(day).lease_id, 4, day);
+  }
+  for (const unit of ["Unit 1 October", "Rent #1 October", "October apt 1", "Rent 1", "Miete Whg Nr. 1 Oktober", "Room 1 October", "affitto int. n. 1 ottobre"]) {
+    assert.equal(pay(unit).kind, "none", unit);
+    assert.deepEqual(pay(unit).candidates.sort(), [4, 6], unit);
+  }
+});
+
 test("a US description line: the sender is read from it and remembered", () => {
   const line = tx({ amount: 1650, reference: "ZELLE FROM MARCUS REED ON 10/01 REF # PP0ABC123" });
   assert.equal(m.nameFromDescription(line.reference), "marcus reed");
