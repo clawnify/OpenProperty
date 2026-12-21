@@ -180,6 +180,32 @@ test("a month in the reference is not another tenant's surname", () => {
   assert.equal(p.lease_id, 4);
 });
 
+test("a tenant remembered as a payer from their own account is still the tenant named when someone else pays for them", () => {
+  const pay = (lease_id) => m.propose(tx({ amount: 1950, payer_account: agency, reference: "Ethan Walsh rent" }), ctx([...paysFor(4), { lease_id, payer_account: "US00ETHAN1", payer_name: "ethan walsh" }]));
+  assert.equal(pay(5).lease_id, 5, "he paid his own rent before");
+  assert.equal(pay(3).lease_id, 5, "he paid someone else's rent before");
+  assert.equal(pay(3).kind, "suggested");
+});
+
+test("a sender remembered with their account and name keeps paying the lease they were confirmed for", () => {
+  const p = m.propose(tx({ amount: 1950, payer_account: "US00HANNAH1", reference: "ZELLE FROM HANNAH LEE ON 10/01" }), ctx([{ lease_id: 4, payer_account: "US00HANNAH1", payer_name: "hannah lee" }]));
+  assert.equal(p.kind, "auto");
+  assert.equal(p.lease_id, 4);
+});
+
+test("a day beside a month is not another unit, but a unit number beside a month is", () => {
+  const small = { leases: [...leases, { id: 6, tenant_names: ["Ivy Chen"], unit_name: "Unit 1" }], charges: [...charges, { id: 61, lease_id: 6, period: "2026-10", due_date: "2026-10-01", balance: 1950 }], payers: paysFor(4) };
+  const pay = (reference) => m.propose(tx({ amount: 1950, payer_name: "Rent Agency", payer_account: agency, reference }), small);
+  for (const day of ["Rent October 1", "Miete 1. Oktober", "due 1 Oct"]) {
+    assert.equal(pay(day).kind, "auto", day);
+    assert.equal(pay(day).lease_id, 4, day);
+  }
+  for (const unit of ["Unit 1 October", "Rent #1 October", "October apt 1", "Rent 1"]) {
+    assert.equal(pay(unit).kind, "none", unit);
+    assert.deepEqual(pay(unit).candidates.sort(), [4, 6], unit);
+  }
+});
+
 test("a US description line: the sender is read from it and remembered", () => {
   const line = tx({ amount: 1650, reference: "ZELLE FROM MARCUS REED ON 10/01 REF # PP0ABC123" });
   assert.equal(m.nameFromDescription(line.reference), "marcus reed");

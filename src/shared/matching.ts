@@ -201,13 +201,17 @@ export function propose(tx: MatchTx, ctx: MatchContext): Proposal {
   const hint = periodHint(tx.reference, tx.booked_on);
 
   // The tenants the reference names, other than the sender themselves. A name read
-  // from the reference is the sender's only once a person confirmed it as a payer.
-  const senderWords = new Set(tokens(normalizeName(tx.payer_name) || (ctx.payers.some((p) => p.payer_name === name) ? name : null)));
+  // from the reference is the sender's only once a person confirmed it for this account.
+  const confirmedSender = ctx.payers.some((p) => p.payer_name === name && (!account || p.payer_account === account));
+  const senderWords = new Set(tokens(normalizeName(tx.payer_name) || (confirmedSender ? name : null)));
   const named = (lease: MatchLease) =>
     lease.tenant_names.map(tokens).filter((w) => w.length >= 2 && w.every((x) => refWords.has(x)) && !w.every((x) => senderWords.has(x)));
   const namedLeases = ctx.leases.filter((l) => named(l).length > 0);
-  // "Rent 10/2026" does not name unit 10.
-  const unitRefWords = new Set(tokens((tx.reference ?? "").replace(/\d+([-/.]\d+)+/g, " ")));
+  // "Rent 10/2026" does not name unit 10, nor "1 October" unit 1. "Unit 1 October" does.
+  const unitRefTokens = tokens((tx.reference ?? "").replace(/\b\d+([-/.]\d+)+/g, " ").replace(/#/g, " unit "));
+  const isDay = (w: string, i: number) =>
+    /^(0?[1-9]|[12]\d|3[01])$/.test(w) && !UNIT_FILLER.has(unitRefTokens[i - 1]) && [unitRefTokens[i - 1], unitRefTokens[i + 1]].some((x) => x && MONTH_WORDS[x]);
+  const unitRefWords = new Set(unitRefTokens.filter((w, i) => !isDay(w, i)));
   const unitWordsOf = (lease: MatchLease) => tokens(lease.unit_name).filter((w) => !UNIT_FILLER.has(w));
 
   const scored = ctx.leases.map((lease) => {
