@@ -200,8 +200,9 @@ export function propose(tx: MatchTx, ctx: MatchContext): Proposal {
   const refWords = new Set(tokens(tx.reference));
   const hint = periodHint(tx.reference, tx.booked_on);
 
-  // The tenants the reference names, other than the sender themselves.
-  const senderWords = new Set(tokens(name));
+  // The tenants the reference names, other than the sender themselves. A name read
+  // from the reference is the sender's only once a person confirmed it as a payer.
+  const senderWords = new Set(tokens(normalizeName(tx.payer_name) || (ctx.payers.some((p) => p.payer_name === name) ? name : null)));
   const named = (lease: MatchLease) =>
     lease.tenant_names.map(tokens).filter((w) => w.length >= 2 && w.every((x) => refWords.has(x)) && !w.every((x) => senderWords.has(x)));
   const namedLeases = ctx.leases.filter((l) => named(l).length > 0);
@@ -252,9 +253,15 @@ export function propose(tx: MatchTx, ctx: MatchContext): Proposal {
       const own = new Set(chosen.lease.tenant_names.map((n) => tokens(n).join(" ")));
       const namesOthers = namedLeases.some((l) => named(l).some((w) => !own.has(w.join(" "))));
       if (known && chosen.exact && tied.length === 1 && !namesOthers) {
-        // The reference gives another unit that owes the same: the payer alone cannot decide.
+        // The reference gives another unit, or another tenant's surname, that owes the same: the payer alone cannot decide.
         const unitNamed = (l: MatchLease) => unitWordsOf(l).length > 0 && unitWordsOf(l).every((w) => unitRefWords.has(w));
-        const rivals = unitNamed(chosen.lease) ? [] : scored.filter((s) => s !== chosen && s.exact && unitNamed(s.lease));
+        const surnameNamed = (l: MatchLease) =>
+          l.tenant_names.some((n) => {
+            const last = tokens(n).pop() ?? "";
+            return last.length >= 3 && refWords.has(last) && !senderWords.has(last) && !MONTH_WORDS[last];
+          });
+        const pointedTo = (l: MatchLease) => unitNamed(l) || surnameNamed(l);
+        const rivals = pointedTo(chosen.lease) ? [] : scored.filter((s) => s !== chosen && s.exact && pointedTo(s.lease));
         if (rivals.length) return { ...none, candidates: [chosen.lease.id, ...rivals.map((s) => s.lease.id)] };
         return { kind: "auto", lease_id: chosen.lease.id, allocations: chosen.exact, unapplied: 0, evidence, candidates: [chosen.lease.id] };
       }
