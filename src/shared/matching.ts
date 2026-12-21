@@ -98,6 +98,9 @@ const WEIGHT: Record<Evidence, number> = {
 // Words in unit names that say nothing about which unit: "Unit 3" is "3".
 const UNIT_FILLER = new Set(["unit", "apt", "apartment", "flat", "suite", "main", "house", "home", "wohnung", "whg", "appartamento", "interno", "int", "piso", "logement"]);
 
+// Words before a number that make it a unit even beside a month: "Nr. 4 Oktober" is not the 4th.
+const NUMBER_MARKERS = new Set([...UNIT_FILLER, "no", "nr", "n", "num", "number", "numero", "room", "zimmer", "stanza", "camera", "chambre", "kamer", "habitacion"]);
+
 // Month names in the languages rent references are written in, accents removed.
 const MONTH_WORDS: Record<string, number> = {};
 [
@@ -210,7 +213,9 @@ export function propose(tx: MatchTx, ctx: MatchContext): Proposal {
   // "Rent 10/2026" does not name unit 10, nor "1 October" unit 1. "Unit 1 October" does.
   const unitRefTokens = tokens((tx.reference ?? "").replace(/\b\d+([-/.]\d+)+/g, " ").replace(/#/g, " unit "));
   const isDay = (w: string, i: number) =>
-    /^(0?[1-9]|[12]\d|3[01])$/.test(w) && !UNIT_FILLER.has(unitRefTokens[i - 1]) && [unitRefTokens[i - 1], unitRefTokens[i + 1]].some((x) => x && MONTH_WORDS[x]);
+    /^(0?[1-9]|[12]\d|3[01])$/.test(w) &&
+    !NUMBER_MARKERS.has(unitRefTokens[i - 1]) &&
+    [unitRefTokens[i - 1], unitRefTokens[unitRefTokens[i + 1] === "de" ? i + 2 : i + 1]].some((x) => x && MONTH_WORDS[x]);
   const unitRefWords = new Set(unitRefTokens.filter((w, i) => !isDay(w, i)));
   const unitWordsOf = (lease: MatchLease) => tokens(lease.unit_name).filter((w) => !UNIT_FILLER.has(w));
 

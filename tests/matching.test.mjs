@@ -196,11 +196,11 @@ test("a sender remembered with their account and name keeps paying the lease the
 test("a day beside a month is not another unit, but a unit number beside a month is", () => {
   const small = { leases: [...leases, { id: 6, tenant_names: ["Ivy Chen"], unit_name: "Unit 1" }], charges: [...charges, { id: 61, lease_id: 6, period: "2026-10", due_date: "2026-10-01", balance: 1950 }], payers: paysFor(4) };
   const pay = (reference) => m.propose(tx({ amount: 1950, payer_name: "Rent Agency", payer_account: agency, reference }), small);
-  for (const day of ["Rent October 1", "Miete 1. Oktober", "due 1 Oct"]) {
+  for (const day of ["Rent October 1", "Miete 1. Oktober", "due 1 Oct", "alquiler 1 de octubre"]) {
     assert.equal(pay(day).kind, "auto", day);
     assert.equal(pay(day).lease_id, 4, day);
   }
-  for (const unit of ["Unit 1 October", "Rent #1 October", "October apt 1", "Rent 1"]) {
+  for (const unit of ["Unit 1 October", "Rent #1 October", "October apt 1", "Rent 1", "Miete Whg Nr. 1 Oktober", "Room 1 October", "affitto int. n. 1 ottobre"]) {
     assert.equal(pay(unit).kind, "none", unit);
     assert.deepEqual(pay(unit).candidates.sort(), [4, 6], unit);
   }
