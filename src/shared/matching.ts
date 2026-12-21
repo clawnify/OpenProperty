@@ -7,7 +7,9 @@
 // sender name, pays this lease" once, and from then on that payer paying
 // exactly what the lease owes is recorded on import. Everything else (a new
 // payer, a partial amount, two leases owing the same sum) is a suggestion a
-// person confirms. The reference only says which month to pay first.
+// person confirms. The reference says which month to pay first, and it overrides
+// the payer when it names someone else's tenant: a housing agency or a
+// rent-splitting service pays for several leases from one account.
 //
 // Money is applied to the oldest open charge first, the default rule where the
 // tenant did not say otherwise (§ 366 BGB in Germany), unless the reference
@@ -198,9 +200,20 @@ export function propose(tx: MatchTx, ctx: MatchContext): Proposal {
   const refWords = new Set(tokens(tx.reference));
   const hint = periodHint(tx.reference, tx.booked_on);
 
+  // The tenants the reference names, other than the sender themselves.
+  const senderWords = new Set(tokens(name));
+  const named = (lease: MatchLease) =>
+    lease.tenant_names.map(tokens).filter((w) => w.length >= 2 && w.every((x) => refWords.has(x)) && !w.every((x) => senderWords.has(x)));
+  const namedLeases = ctx.leases.filter((l) => named(l).length > 0);
+  // "Rent 10/2026" does not name unit 10.
+  const unitRefWords = new Set(tokens((tx.reference ?? "").replace(/\d+([-/.]\d+)+/g, " ")));
+  const unitWordsOf = (lease: MatchLease) => tokens(lease.unit_name).filter((w) => !UNIT_FILLER.has(w));
+
   const scored = ctx.leases.map((lease) => {
     const evidence: Evidence[] = [];
-    const known = ctx.payers.filter((p) => p.lease_id === lease.id);
+    // A known payer says nothing about this lease when the payment names another lease's tenant.
+    const forAnother = namedLeases.length > 0 && !namedLeases.includes(lease);
+    const known = forAnother ? [] : ctx.payers.filter((p) => p.lease_id === lease.id);
     if (account && known.some((p) => p.payer_account === account)) evidence.push("known_account");
     else if (name && known.some((p) => p.payer_name === name)) evidence.push("known_name");
 
@@ -217,7 +230,7 @@ export function propose(tx: MatchTx, ctx: MatchContext): Proposal {
       }
     }
 
-    const unitWords = tokens(lease.unit_name).filter((w) => !UNIT_FILLER.has(w));
+    const unitWords = unitWordsOf(lease);
     if (unitWords.length && unitWords.every((w) => refWords.has(w))) evidence.push("reference_unit");
 
     const ordered = payOrder(ctx.charges.filter((c) => c.lease_id === lease.id && c.balance > 0), hint);
@@ -236,7 +249,13 @@ export function propose(tx: MatchTx, ctx: MatchContext): Proposal {
     if (chosen && (chosen.score >= WEIGHT.tenant_name || chosen.exact)) {
       const known = chosen.evidence.includes("known_account") || chosen.evidence.includes("known_name");
       const evidence: Evidence[] = chosen.exact ? [...chosen.evidence, "amount_exact"] : chosen.evidence;
-      if (known && chosen.exact && tied.length === 1) {
+      const own = new Set(chosen.lease.tenant_names.map((n) => tokens(n).join(" ")));
+      const namesOthers = namedLeases.some((l) => named(l).some((w) => !own.has(w.join(" "))));
+      if (known && chosen.exact && tied.length === 1 && !namesOthers) {
+        // The reference gives another unit that owes the same: the payer alone cannot decide.
+        const unitNamed = (l: MatchLease) => unitWordsOf(l).length > 0 && unitWordsOf(l).every((w) => unitRefWords.has(w));
+        const rivals = unitNamed(chosen.lease) ? [] : scored.filter((s) => s !== chosen && s.exact && unitNamed(s.lease));
+        if (rivals.length) return { ...none, candidates: [chosen.lease.id, ...rivals.map((s) => s.lease.id)] };
         return { kind: "auto", lease_id: chosen.lease.id, allocations: chosen.exact, unapplied: 0, evidence, candidates: [chosen.lease.id] };
       }
       const { allocations, unapplied } = chosen.exact
